@@ -4041,6 +4041,7 @@ NULL,                            // #798
 NULL,                            // #799
 VM_regex_match,                  // #800 float(string regex, string input, float offset, float size, float flags) regex_match = #800; (DP_RM_REGEX2)
 VM_net_sendpacket,               // #801 float(string addr, string data) net_sendpacket = #801; (DP_RM_QCSENDPACKET)
+VM_uri_post_signed,              // #802 float(string url, float id, string content_type, float buf, float keyid) uri_post_signed = #802; (DM stats signed POST; 5 args to avoid the CALL6 arg-staging bug)
 NULL
 };
 

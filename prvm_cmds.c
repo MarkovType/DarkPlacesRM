@@ -8,6 +8,7 @@
 
 #include "prvm_cmds.h"
 #include "libcurl.h"
+#include "cvar.h"
 #include <time.h>
 
 #include "cl_collision.h"
@@ -6512,6 +6513,12 @@ void VM_uri_get (prvm_prog_t *prog)
 	VM_SAFEPARMCOUNTRANGE(2, 6, VM_uri_get);
 
 	url = PRVM_G_STRING(OFS_PARM0);
+	// Copy: the PRVM temp-string the pointer refers to can be invalidated by
+	// later PRVM_SetTempString calls inside this builtin (the callback fires
+	// asynchronously and reads di->url then).
+	static char url_copy[1024]; // static: Curl_Begin copies it into di->url, but keep it alive anyway
+	strlcpy(url_copy, url ? url : "", sizeof(url_copy));
+	url = url_copy;
 	id = PRVM_G_FLOAT(OFS_PARM1);
 	if(prog->argc >= 3)
 		posttype = PRVM_G_STRING(OFS_PARM2);
@@ -6652,8 +6659,126 @@ out2:
 		if(handle->sigdata)
 			Z_Free(handle->sigdata);
 		Z_Free(handle);
+	PRVM_G_INT(OFS_RETURN) = 0;
+}
+}
+
+// uri_post_signed = #802 — DM stats: POST with d0_blind_id detached signature.
+// 1-arg signature (buf) only: this gmqcc corrupts STRING arg0 in builtin calls
+// (stale temp-string offset) even at argc=2. URL/callback-id/keyid are read from
+// cvars sv_dm_stats_url / sv_dm_stats_uri_id / sv_dm_stats_keyid engine-side.
+void VM_uri_post_signed (prvm_prog_t *prog)
+{
+const char *url;
+char url_copy[1024];
+float id;
+int keyid;
+int poststringbuffer;
+const char *posttype = "application/json";
+cvar_t *cv;
+uri_to_prog_t *handle;
+qboolean ret;
+const char *query_string = NULL;
+size_t lq = 0;
+
+if(!PRVM_allfunction(URI_Get_Callback))
+	Host_Error(prog, "uri_post_signed called by %s without URI_Get_Callback defined", prog->name);
+VM_SAFEPARMCOUNT(0, VM_uri_post_signed);
+
+cv = Cvar_FindVar("sv_dm_stats_url"); url = cv ? cv->string : "";
+strlcpy(url_copy, url, sizeof(url_copy));
+url = url_copy;
+cv = Cvar_FindVar("sv_dm_stats_buf"); poststringbuffer = cv ? (int)cv->value : -1;
+cv = Cvar_FindVar("sv_dm_stats_uri_id"); id = cv ? cv->value : 0;
+cv = Cvar_FindVar("sv_dm_stats_keyid"); keyid = cv ? (int)cv->value : -1;
+
+handle = (uri_to_prog_t *) Z_Malloc(sizeof(*handle));
+handle->prog = prog;
+handle->starttime = prog->starttime;
+handle->id = id;
+handle->sigdata = NULL;
+handle->posttype[0] = 0;
+
+query_string = strchr(url, '?');
+if(query_string)
+	++query_string;
+lq = query_string ? strlen(query_string) : 0;
+
+if(posttype && *posttype && poststringbuffer >= 0)
+{
+	prvm_stringbuffer_t *stringbuffer = (prvm_stringbuffer_t *)Mem_ExpandableArray_RecordAtIndex(&prog->stringbuffersarray, poststringbuffer);
+	size_t l, ltotal = 0;
+	int i;
+	if(!stringbuffer)
+	{
+		VM_Warning(prog, "uri_post_signed: invalid buffer %i\n", poststringbuffer);
+		Z_Free(handle);
 		PRVM_G_INT(OFS_RETURN) = 0;
+		return;
 	}
+	for(i = 0; i < stringbuffer->num_strings; i++)
+	{
+		if(i > 0) ltotal += l;
+		if(stringbuffer->strings[i]) ltotal += strlen(stringbuffer->strings[i]);
+	}
+	l = 0;
+	handle->postdata = (unsigned char *)Z_Malloc(ltotal + 1 + lq);
+	handle->postlen = ltotal;
+	ltotal = 0;
+	for(i = 0; i < stringbuffer->num_strings; i++)
+	{
+		if(i > 0) { memcpy(handle->postdata + ltotal, "\n", 1); ltotal += 1; l = 1; }
+		else l = 0;
+		if(stringbuffer->strings[i])
+		{
+			l = strlen(stringbuffer->strings[i]);
+			memcpy(handle->postdata + ltotal, stringbuffer->strings[i], l);
+			ltotal += l;
+		}
+	}
+	handle->postdata[handle->postlen] = 0;
+	if(query_string)
+		memcpy(handle->postdata + handle->postlen + 1, query_string, lq);
+
+	if(keyid >= 0)
+	{
+		size_t l2, ll;
+		handle->sigdata = (char *)Z_Malloc(8192);
+		strlcpy(handle->sigdata, "X-D0-Blind-ID-Detached-Signature: ", 8192);
+		l2 = strlen(handle->sigdata);
+		handle->siglen = Crypto_SignDataDetached(handle->postdata, handle->postlen + 1 + lq, keyid, handle->sigdata + l2, 8192 - l2);
+		if(!handle->siglen)
+		{
+			Z_Free(handle->sigdata);
+			handle->sigdata = NULL;
+		}
+		else
+		{
+			ll = base64_encode((unsigned char *)(handle->sigdata + l2), handle->siglen, 8192 - l2 - 1);
+			handle->siglen = l2 + ll;
+			handle->sigdata[handle->siglen] = 0;
+		}
+	}
+	strlcpy(handle->posttype, posttype, sizeof(handle->posttype));
+	ret = Curl_Begin_ToMemory_POST(url, handle->sigdata, 0, handle->posttype, handle->postdata, handle->postlen, (unsigned char *) handle->buffer, sizeof(handle->buffer), uri_to_string_callback, handle);
+}
+else
+{
+	handle->postdata = NULL;
+	handle->postlen = 0;
+	ret = Curl_Begin_ToMemory_POST(url, handle->sigdata, 0, NULL, NULL, 0, (unsigned char *) handle->buffer, sizeof(handle->buffer), uri_to_string_callback, handle);
+}
+if(ret)
+	PRVM_G_INT(OFS_RETURN) = 1;
+else
+{
+	if(handle->postdata)
+		Z_Free(handle->postdata);
+	if(handle->sigdata)
+		Z_Free(handle->sigdata);
+	Z_Free(handle);
+	PRVM_G_INT(OFS_RETURN) = 0;
+}
 }
 
 void VM_netaddress_resolve (prvm_prog_t *prog)

@@ -455,6 +455,7 @@ void VM_whichpack (prvm_prog_t *prog);
 
 void VM_etof (prvm_prog_t *prog);
 void VM_uri_get (prvm_prog_t *prog);
+void VM_uri_post_signed (prvm_prog_t *prog);
 void VM_netaddress_resolve (prvm_prog_t *prog);
 
 void VM_tokenize_console (prvm_prog_t *prog);
