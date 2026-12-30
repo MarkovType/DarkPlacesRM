@@ -802,7 +802,7 @@ static qboolean Crypto_SavePubKeyTextFile(int i)
 	if(!pubkeys_havepriv[i])
 		return false;
 	Cvar_LockThreadMutex();
-	f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sserver_%d-public-fp%s.txt", *fs_userdir ? fs_userdir : fs_basedir, i, sessionid.string), "w", false);
+	f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sdata/server_%d-public-fp%s.txt", fs_basedir, i, sessionid.string), "w", false);
 	if(!f)
 	{
 		Cvar_UnlockThreadMutex();
