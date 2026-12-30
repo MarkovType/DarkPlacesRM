@@ -802,7 +802,7 @@ static qboolean Crypto_SavePubKeyTextFile(int i)
 	if(!pubkeys_havepriv[i])
 		return false;
 	Cvar_LockThreadMutex();
-	f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%skey_%d-public-fp%s.txt", *fs_userdir ? fs_userdir : fs_basedir, i, sessionid.string), "w", false);
+	f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sserver_%d-public-fp%s.txt", *fs_userdir ? fs_userdir : fs_basedir, i, sessionid.string), "w", false);
 	if(!f)
 	{
 		Cvar_UnlockThreadMutex();
@@ -819,7 +819,7 @@ static qboolean Crypto_SavePubKeyTextFile(int i)
 	FS_Printf(f, "This file will be automatically generated again if deleted.\n");
 	FS_Printf(f, "\n");
 	FS_Printf(f, "However, NEVER share the accompanying SECRET ID file called\n");
-	FS_Printf(f, "key_%d.d0si%s, as doing so would compromise security!\n", i, sessionid.string);
+	FS_Printf(f, "server_%d.d0si%s, as doing so would compromise security!\n", i, sessionid.string);
 	Cvar_UnlockThreadMutex();
 	FS_Close(f);
 
@@ -866,15 +866,15 @@ void Crypto_LoadKeys(void)
 		memset(pubkeys_priv_fp64[i], 0, sizeof(pubkeys_fp64[i]));
 		pubkeys_havepriv[i] = false;
 		pubkeys_havesig[i] = false;
-		len = Crypto_LoadFile(va(vabuf, sizeof(vabuf), "key_%d.d0pk", i), buf, sizeof(buf), false);
+		len = Crypto_LoadFile(va(vabuf, sizeof(vabuf), "server_%d.d0pk", i), buf, sizeof(buf), false);
 		if((pubkeys[i] = Crypto_ReadPublicKey(buf, len)))
 		{
 			len2 = FP64_SIZE;
 			if(qd0_blind_id_fingerprint64_public_key(pubkeys[i], pubkeys_fp64[i], &len2)) // keeps final NUL
 			{
-				Con_Printf("Loaded public key key_%d.d0pk (fingerprint: %s)\n", i, pubkeys_fp64[i]);
+				Con_Printf("Loaded public key server_%d.d0pk (fingerprint: %s)\n", i, pubkeys_fp64[i]);
 				Cvar_LockThreadMutex();
-				len = Crypto_LoadFile(va(vabuf, sizeof(vabuf), "key_%d.d0si%s", i, sessionid.string), buf, sizeof(buf), true);
+				len = Crypto_LoadFile(va(vabuf, sizeof(vabuf), "server_%d.d0si%s", i, sessionid.string), buf, sizeof(buf), true);
 				if(len)
 				{
 					if(Crypto_AddPrivateKey(pubkeys[i], buf, len))
@@ -884,7 +884,7 @@ void Crypto_LoadKeys(void)
 						{
 							D0_BOOL status = 0;
 
-							Con_Printf("Loaded private ID key_%d.d0si%s for key_%d.d0pk (public key fingerprint: %s)\n", i, sessionid.string, i, pubkeys_priv_fp64[i]);
+							Con_Printf("Loaded private ID server_%d.d0si%s for server_%d.d0pk (public key fingerprint: %s)\n", i, sessionid.string, i, pubkeys_priv_fp64[i]);
 
 							// verify the key we just loaded (just in case)
 							if(qd0_blind_id_verify_private_id(pubkeys[i]) && qd0_blind_id_verify_public_id(pubkeys[i], &status))
@@ -1161,7 +1161,7 @@ static void Crypto_KeyGen_Finished(int code, size_t length_received, unsigned ch
 
 	// we have a valid key now!
 	// make the rest of crypto.c know that
-	Con_Printf("Received signature for private ID key_%d.d0pk (public key fingerprint: %s)\n", keygen_i, pubkeys_priv_fp64[keygen_i]);
+	Con_Printf("Received signature for private ID server_%d.d0pk (public key fingerprint: %s)\n", keygen_i, pubkeys_priv_fp64[keygen_i]);
 	pubkeys_havesig[keygen_i] = true;
 
 	// write the key to disk
@@ -1182,8 +1182,8 @@ static void Crypto_KeyGen_Finished(int code, size_t length_received, unsigned ch
 		return;
 	}
 	Cvar_LockThreadMutex();
-	FS_CreatePath(va(vabuf, sizeof(vabuf), "%skey_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string));
-	f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%skey_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string), "wb", false);
+	FS_CreatePath(va(vabuf, sizeof(vabuf), "%sserver_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string));
+	f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sserver_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string), "wb", false);
 	Cvar_UnlockThreadMutex();
 	if(!f)
 	{
@@ -1305,8 +1305,8 @@ static void Crypto_KeyGen_f(void)
 			return;
 		}
 		Cvar_LockThreadMutex();
-		FS_CreatePath(va(vabuf, sizeof(vabuf), "%skey_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string));
-		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%skey_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string), "wb", false);
+		FS_CreatePath(va(vabuf, sizeof(vabuf), "%sserver_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string));
+		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sserver_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string), "wb", false);
 		if(!f)
 		{
 			Con_Printf("Cannot open key_%d.d0si%s\n", keygen_i, sessionid.string);
