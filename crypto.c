@@ -866,7 +866,7 @@ void Crypto_LoadKeys(void)
 		memset(pubkeys_priv_fp64[i], 0, sizeof(pubkeys_fp64[i]));
 		pubkeys_havepriv[i] = false;
 		pubkeys_havesig[i] = false;
-		len = Crypto_LoadFile(va(vabuf, sizeof(vabuf), "server_%d.d0pk", i), buf, sizeof(buf), false);
+		len = Crypto_LoadFile(va(vabuf, sizeof(vabuf), "data/server_%d.d0pk", i), buf, sizeof(buf), false);
 		if((pubkeys[i] = Crypto_ReadPublicKey(buf, len)))
 		{
 			len2 = FP64_SIZE;
