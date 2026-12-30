@@ -371,6 +371,8 @@ static size_t Crypto_LoadFile(const char *path, char *buf, size_t nmax, qboolean
 	fs_offset_t n;
 	if(inuserdir)
 		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sdata/%s", fs_basedir, path), "rb", false); // keys live next to server.cfg in data/
+	else if(strncmp(path, "data/", 5) == 0)
+		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%s%s", fs_basedir, path), "rb", false);
 	else
 		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%s%s", fs_basedir, path), "rb", false);
 	if(!f)
