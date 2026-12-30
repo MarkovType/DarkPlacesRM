@@ -370,7 +370,7 @@ static size_t Crypto_LoadFile(const char *path, char *buf, size_t nmax, qboolean
 	qfile_t *f = NULL;
 	fs_offset_t n;
 	if(inuserdir)
-		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%s%s", *fs_userdir ? fs_userdir : fs_basedir, path), "rb", false);
+		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sdata/%s", fs_basedir, path), "rb", false); // keys live next to server.cfg in data/
 	else
 		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%s%s", fs_basedir, path), "rb", false);
 	if(!f)
@@ -1182,8 +1182,8 @@ static void Crypto_KeyGen_Finished(int code, size_t length_received, unsigned ch
 		return;
 	}
 	Cvar_LockThreadMutex();
-	FS_CreatePath(va(vabuf, sizeof(vabuf), "%sserver_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string));
-	f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sserver_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string), "wb", false);
+	FS_CreatePath(va(vabuf, sizeof(vabuf), "%sdata/server_%d.d0si%s", fs_basedir, keygen_i, sessionid.string));
+	f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sdata/server_%d.d0si%s", fs_basedir, keygen_i, sessionid.string), "wb", false);
 	Cvar_UnlockThreadMutex();
 	if(!f)
 	{
@@ -1305,8 +1305,8 @@ static void Crypto_KeyGen_f(void)
 			return;
 		}
 		Cvar_LockThreadMutex();
-		FS_CreatePath(va(vabuf, sizeof(vabuf), "%sserver_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string));
-		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sserver_%d.d0si%s", *fs_userdir ? fs_userdir : fs_basedir, keygen_i, sessionid.string), "wb", false);
+		FS_CreatePath(va(vabuf, sizeof(vabuf), "%sdata/server_%d.d0si%s", fs_basedir, keygen_i, sessionid.string));
+		f = FS_SysOpen(va(vabuf, sizeof(vabuf), "%sdata/server_%d.d0si%s", fs_basedir, keygen_i, sessionid.string), "wb", false);
 		if(!f)
 		{
 			Con_Printf("Cannot open key_%d.d0si%s\n", keygen_i, sessionid.string);
